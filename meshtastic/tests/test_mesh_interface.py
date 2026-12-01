@@ -690,6 +690,24 @@ def test_exit_with_exception(caplog):
 
 
 @pytest.mark.unit
+def test_show_nodes_flags_mqtt_nodes() -> None:
+    """The node list flags MQTT nodes but does not flag regular nodes."""
+    with MeshInterface(noProto=True) as iface:
+        iface._startConfig()
+        for num, via_mqtt in [(1, True), (2, False)]:
+            message = mesh_pb2.FromRadio(node_info=mesh_pb2.NodeInfo(
+                num=num, via_mqtt=via_mqtt, user=mesh_pb2.User(id=f"!{num:08x}"),
+            ))
+            iface._handleFromRadio(message.SerializeToString())
+
+        table = iface.showNodes()
+        assert re.search(r"│\s+MQTT\s*│\s*$", table, re.MULTILINE)
+        assert re.search(r"│ !00000001 │.*│\s+\*\s*│\s*$", table, re.MULTILINE)
+        assert re.search(r"│ !00000002 │.*│\s+│\s*$", table, re.MULTILINE)
+        assert "MQTT" not in iface.showNodes(showFields=["user.id"])
+
+
+@pytest.mark.unit
 def test_showNodes_exclude_self(capsys, caplog, iface_with_nodes):
     """Test that we hit that continue statement"""
     with caplog.at_level(logging.DEBUG):
