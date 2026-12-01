@@ -17,7 +17,7 @@ def test_smokewifi_info():
     )
     assert re.search(r"^Owner", out, re.MULTILINE)
     assert re.search(r"^My info", out, re.MULTILINE)
-    assert re.search(r"^Nodes in mesh", out, re.MULTILINE)
+    assert not re.search(r"^Nodes in mesh", out, re.MULTILINE)
     assert re.search(r"^Preferences", out, re.MULTILINE)
     assert re.search(r"^Channels", out, re.MULTILINE)
     assert re.search(r"^  PRIMARY", out, re.MULTILINE)

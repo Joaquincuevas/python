@@ -51,7 +51,7 @@ def test_smokevirt_info(firmware_node):
     assert re.search(r"Connected to radio", out)
     assert re.search(r"Owner:", out)
     assert re.search(r"My info:", out)
-    assert re.search(r"Nodes in mesh:", out)
+    assert not re.search(r"Nodes in mesh:", out)
     assert re.search(r"Preferences:", out)
 
 

@@ -194,8 +194,8 @@ class MeshInterface:  # pylint: disable=R0902
         # For now we just try to format the line as if it had come in over the serial port
         self._handleLogLine(record.message)
 
-    def showInfo(self, file=sys.stdout) -> str:  # pylint: disable=W0613
-        """Show human readable summary about this object"""
+    def showInfo(self, file=sys.stdout, *, includeNodes: bool = True) -> str:  # pylint: disable=W0613
+        """Show a human readable summary, optionally including the mesh node database."""
         owner = f"Owner: {self.getLongName()} ({self.getShortName()})"
         myinfo = ""
         if self.myInfo:
@@ -203,10 +203,10 @@ class MeshInterface:  # pylint: disable=R0902
         metadata = ""
         if self.metadata:
             metadata = f"\nMetadata: {message_to_json(self.metadata)}"
-        mesh = "\n\nNodes in mesh: "
-        nodes = {}
-        if self.nodes:
-            for n in self.nodes.values():
+        infos = owner + myinfo + metadata
+        if includeNodes:
+            nodes = {}
+            for n in (self.nodes or {}).values():
                 # when the TBeam is first booted, it sometimes shows the raw data
                 # so, we will just remove any raw keys
                 keys_to_remove = ("raw", "decoded", "payload")
@@ -222,7 +222,7 @@ class MeshInterface:  # pylint: disable=R0902
                 # use id as dictionary key for correct json format in list of nodes
                 nodeid = n2["user"]["id"]
                 nodes[nodeid] = n2
-        infos = owner + myinfo + metadata + mesh + json.dumps(nodes, indent=2)
+            infos += "\n\nNodes in mesh: " + json.dumps(nodes, indent=2)
         print(infos)
         return infos
 

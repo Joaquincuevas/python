@@ -221,6 +221,27 @@ def test_main_test_two_ports_fails(patched_test_all, capsys):
 
 @pytest.mark.unit
 @pytest.mark.usefixtures("reset_mt_config")
+def test_main_info_omits_mesh_nodes(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+) -> None:
+    """The CLI keeps the local summary without dumping the remote node database."""
+    monkeypatch.setattr(sys, "argv", ["", "--info", "--host", "meshtastic.local"])
+    iface = MeshInterface(noProto=True)
+    iface.nodes = {"!00000001": {"user": {"id": "!00000001", "longName": "Remote node"}}}
+    iface.localNode.localConfig.lora.hop_limit = 3
+
+    with patch("meshtastic.tcp_interface.TCPInterface", return_value=iface):
+        main()
+
+    out, _ = capsys.readouterr()
+    assert "Owner:" in out
+    assert "Preferences:" in out
+    assert "Nodes in mesh:" not in out
+    assert "Remote node" not in out
+
+
+@pytest.mark.unit
+@pytest.mark.usefixtures("reset_mt_config")
 def test_main_info(capsys, caplog):
     """Test --info"""
     sys.argv = ["", "--info"]
@@ -228,7 +249,7 @@ def test_main_info(capsys, caplog):
 
     iface = MagicMock(autospec=SerialInterface)
 
-    def mock_showInfo():
+    def mock_showInfo(**_):
         print("inside mocked showInfo")
 
     iface.showInfo.side_effect = mock_showInfo
@@ -254,7 +275,7 @@ def test_main_info_without_internet(connection_args, interface_class, monkeypatc
     """Local radio information must not make an Internet request."""
     monkeypatch.setattr(sys, "argv", ["", "--info", *connection_args])
     iface = MagicMock()
-    iface.showInfo.side_effect = lambda: print("Radio information")
+    iface.showInfo.side_effect = lambda **_: print("Radio information")
     iface.getNode.return_value.showInfo.side_effect = lambda: print("Node configuration")
 
     with patch(interface_class, return_value=iface), patch(
@@ -263,7 +284,7 @@ def test_main_info_without_internet(connection_args, interface_class, monkeypatc
         main()
 
     request.assert_not_called()
-    iface.showInfo.assert_called_once_with()
+    iface.showInfo.assert_called_once_with(includeNodes=False)
     iface.getNode.return_value.showInfo.assert_called_once_with()
     iface.close.assert_called()
     out, err = capsys.readouterr()
@@ -414,7 +435,7 @@ def test_main_info_with_tcp_interface(capsys):
 
     iface = MagicMock(autospec=TCPInterface)
 
-    def mock_showInfo():
+    def mock_showInfo(**_):
         print("inside mocked showInfo")
 
     iface.showInfo.side_effect = mock_showInfo
@@ -436,7 +457,7 @@ def test_main_no_proto(capsys):
 
     iface = MagicMock(autospec=SerialInterface)
 
-    def mock_showInfo():
+    def mock_showInfo(**_):
         print("inside mocked showInfo")
 
     iface.showInfo.side_effect = mock_showInfo
@@ -467,7 +488,7 @@ def test_main_info_with_seriallog_stdout(capsys):
 
     iface = MagicMock(autospec=SerialInterface)
 
-    def mock_showInfo():
+    def mock_showInfo(**_):
         print("inside mocked showInfo")
 
     iface.showInfo.side_effect = mock_showInfo
@@ -489,7 +510,7 @@ def test_main_info_with_seriallog_output_txt(capsys):
 
     iface = MagicMock(autospec=SerialInterface)
 
-    def mock_showInfo():
+    def mock_showInfo(**_):
         print("inside mocked showInfo")
 
     iface.showInfo.side_effect = mock_showInfo

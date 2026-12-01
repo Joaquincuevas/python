@@ -1104,7 +1104,7 @@ def onConnected(interface):
             print("")
             # If we aren't trying to talk to our local node, don't show it
             if args.dest == BROADCAST_ADDR:
-                interface.showInfo()
+                interface.showInfo(includeNodes=False)
                 print("")
                 interface.getNode(args.dest, **getNode_kwargs).showInfo()
                 closeNow = True
@@ -2250,7 +2250,7 @@ def addLocalActionArgs(parser: argparse.ArgumentParser) -> argparse.ArgumentPars
 
     group.add_argument(
         "--info",
-        help="Read and display the radio config information",
+        help="Read and display radio config information (use --nodes for the node list)",
         action="store_true",
     )
 
