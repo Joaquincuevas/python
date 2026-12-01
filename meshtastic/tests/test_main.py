@@ -3871,6 +3871,21 @@ def test_main_ota_update_retries(mock_our_exit, mock_ota_class, capsys):
 
 @pytest.mark.unit
 @pytest.mark.usefixtures("reset_mt_config")
+@pytest.mark.parametrize("field,value", [
+    ("wifi_psk", "0123456789"),
+    ("wifi_ssid", "0xnot-hex"),
+    ("wifi_ssid", "true"),
+    ("wifi_ssid", ""),
+])
+def test_set_pref_preserves_literal_strings(field: str, value: str) -> None:
+    """A string protobuf field must not interpret CLI text as another type."""
+    config = Config()
+    assert setPref(config, f"network.{field}", value)
+    assert getattr(config.network, field) == value
+
+
+@pytest.mark.unit
+@pytest.mark.usefixtures("reset_mt_config")
 def test_main_setPref_network_enabled_protocols_by_name(capsys):
     """Test setPref() accepts bitfield flag names for network.enabled_protocols."""
     config = Config()

@@ -256,7 +256,10 @@ def setPref(config, comp_name, raw_val) -> bool:
     uni_name = pref.json_name if mt_config.camel_case else pref.name  # type: ignore[attr-defined]
     logger.debug(f"Resolved {comp_name} to protobuf field {snake_name}")
 
-    if isinstance(raw_val, str):
+    val: Any
+    if pref.type == FieldDescriptor.TYPE_STRING and not isinstance(raw_val, list):
+        val = str(raw_val)
+    elif isinstance(raw_val, str):
         val = meshtastic.util.fromStr(raw_val)
     else:
         val = raw_val
@@ -314,7 +317,10 @@ def setPref(config, comp_name, raw_val) -> bool:
             config_values = getattr(config_part, config_type.name)
             setattr(config_values, pref.name, str(val))
     elif type(val) == list:
-        new_vals = [meshtastic.util.fromStr(x) for x in val]
+        new_vals = [
+            str(x) if pref.type == FieldDescriptor.TYPE_STRING else meshtastic.util.fromStr(x)
+            for x in val
+        ]
         config_values = getattr(config_part, config_type.name)
         getattr(config_values, pref.name)[:] = new_vals
     else:
