@@ -3419,6 +3419,18 @@ def test_main_gpio_rd_no_dest(capsys):
 
 @pytest.mark.unit
 @pytest.mark.usefixtures("reset_mt_config")
+def test_main_ch_set_help_shows_base64_psk(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    """The CLI help should show how to paste a base64 channel key."""
+    monkeypatch.setattr(sys, "argv", ["", "--help"])
+    with pytest.raises(SystemExit) as exc:
+        main()
+    assert exc.value.code == 0
+    help_text = " ".join(capsys.readouterr().out.split())
+    assert "--ch-set psk base64:" in help_text
+
+
+@pytest.mark.unit
+@pytest.mark.usefixtures("reset_mt_config")
 def test_main_ch_set_psk_no_ch_index(capsys):
     """Test --ch-set psk"""
     sys.argv = ["", "--ch-set", "psk", "foo", "--host", "meshtastic.local"]
