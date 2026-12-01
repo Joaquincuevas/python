@@ -1116,14 +1116,19 @@ def onConnected(interface):
                 )
 
         completed_get = False
-        if args.get:
+        requested_prefs = [pref[0] for pref in args.get or []]
+        if args.get_owner and "owner" not in requested_prefs:
+            requested_prefs.insert(0, "owner")
+        if requested_prefs:
             closeNow = True
             node = interface.getNode(args.dest, False, **getNode_kwargs)
-            for pref in args.get:
-                found = getPref(node, pref[0])
-
-            if found:
-                completed_get = True
+            for pref in requested_prefs:
+                if pref == "owner":
+                    owner = node.getOwner()
+                    print(f"Owner: {owner.long_name} ({owner.short_name})")
+                    completed_get = True
+                else:
+                    completed_get = getPref(node, pref)
 
         if args.nodes:
             closeNow = True
@@ -2073,6 +2078,10 @@ def addConfigArgs(parser: argparse.ArgumentParser) -> argparse.ArgumentParser:
         "--ch-shortturbo",
         help="Change to the SHORT_TURBO modem preset",
         action="store_true",
+    )
+
+    group.add_argument(
+        "--get-owner", help="Get the destination node's owner name (also --get owner)", action="store_true"
     )
 
     group.add_argument("--set-owner", help="Set device owner name", action="store")

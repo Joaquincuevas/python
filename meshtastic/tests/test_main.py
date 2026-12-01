@@ -33,6 +33,7 @@ from ..protobuf.channel_pb2 import Channel # pylint: disable=E0611
 from ..protobuf.config_pb2 import Config # pylint: disable=E0611
 from ..protobuf.clientonly_pb2 import DeviceProfile # pylint: disable=E0611
 from ..protobuf.localonly_pb2 import LocalConfig, LocalModuleConfig # pylint: disable=E0611
+from ..protobuf import admin_pb2, mesh_pb2, portnums_pb2
 
 # from ..ble_interface import BLEInterface
 from ..mesh_interface import MeshInterface
@@ -1773,6 +1774,53 @@ def test_main_ch_longfast_on_non_primary_channel(capsys):
 #            assert re.search(r"wifiSsid: foo", out, re.MULTILINE)
 #            assert re.search(r"fixedPosition: False", out, re.MULTILINE)
 #            assert err == ""
+
+
+@pytest.mark.unit
+@pytest.mark.usefixtures("reset_mt_config")
+@pytest.mark.parametrize("get_args", [["--get-owner"], ["--get", "owner"]])
+@pytest.mark.parametrize("destination", [1, 2])
+def test_main_get_owner(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+    get_args: list[str], destination: int,
+) -> None:
+    """Both owner options use the admin reply from the selected radio."""
+    args = ["", "--host", "meshtastic.local", *get_args]
+    if destination == 2:
+        args += ["--dest", "!00000002"]
+    monkeypatch.setattr(sys, "argv", args)
+    iface = MeshInterface(timeout=1)
+    iface.localNode.nodeNum = 1
+    iface.nodes = {}
+    iface.nodesByNum = {}
+
+    def answer_owner_request(to_radio: mesh_pb2.ToRadio) -> None:
+        if not to_radio.HasField("packet"):
+            return
+        request = to_radio.packet
+        assert request.to == destination
+        assert request.decoded.portnum == portnums_pb2.PortNum.ADMIN_APP
+        assert request.decoded.want_response
+        assert admin_pb2.AdminMessage.FromString(request.decoded.payload).get_owner_request
+
+        owner = mesh_pb2.User(long_name="Remote radio" if destination == 2 else "Local radio", short_name="RAD")
+        response = admin_pb2.AdminMessage(get_owner_response=owner)
+        packet = mesh_pb2.MeshPacket(decoded=mesh_pb2.Data(
+            portnum=portnums_pb2.PortNum.ADMIN_APP,
+            payload=response.SerializeToString(),
+            request_id=request.id,
+        ))
+        setattr(packet, "from", destination)
+        iface._handlePacketFromRadio(packet)
+
+    with patch("meshtastic.tcp_interface.TCPInterface", return_value=iface), patch.object(
+        iface, "_sendToRadio", side_effect=answer_owner_request,
+    ):
+        main()
+
+    out = capsys.readouterr().out
+    assert f"Owner: {'Remote' if destination == 2 else 'Local'} radio (RAD)" in out
+    assert "Completed getting preferences" in out
 
 
 @pytest.mark.unit

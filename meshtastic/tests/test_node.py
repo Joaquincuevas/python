@@ -29,6 +29,17 @@ _USER_NANOPB = {
 }
 
 @pytest.mark.unit
+def test_get_owner_times_out_without_reply() -> None:
+    """An unanswered owner request does not leave a registered handler."""
+    iface = MeshInterface(timeout=0)
+    iface.localNode.nodeNum = 1
+    iface.nodesByNum = {}
+    with patch.object(iface, "_sendToRadio"):
+        with pytest.raises(TimeoutError, match="Timed out waiting for owner"):
+            iface.localNode.getOwner()
+    assert not iface.responseHandlers
+
+@pytest.mark.unit
 def test_node(capsys):
     """Test that we can instantiate a Node"""
     iface = MagicMock(autospec=SerialInterface)

@@ -4,6 +4,7 @@
 import base64
 import logging
 import time
+from threading import Event
 
 from typing import Optional, Union, List
 
@@ -339,6 +340,38 @@ class Node:
             if c.settings and c.settings.name.lower() == "admin":
                 return c.index
         return 0
+
+    def getOwner(self) -> mesh_pb2.User:
+        """Request the current owner from this radio and wait for its reply."""
+        if self.noProto or self.iface.noProto:
+            raise RuntimeError("Cannot request owner when protocol use is disabled")
+
+        done = Event()
+        owner: Optional[mesh_pb2.User] = None
+        error = "Did not receive a valid owner response"
+
+        def on_response(packet: dict) -> None:
+            nonlocal owner, error
+            decoded = packet["decoded"]
+            if "routing" in decoded:
+                error = f"Owner request failed: {decoded['routing'].get('errorReason', 'unknown error')}"
+            else:
+                admin = decoded.get("admin", {}).get("raw")
+                if admin is not None and admin.HasField("get_owner_response"):
+                    owner = admin.get_owner_response
+            done.set()
+
+        request = self._sendAdmin(
+            admin_pb2.AdminMessage(get_owner_request=True),
+            wantResponse=True,
+            onResponse=on_response,
+        )
+        if not done.wait(self._timeout.expireTimeout):
+            self.iface.responseHandlers.pop(request.id, None)
+            raise TimeoutError("Timed out waiting for owner response")
+        if owner is None:
+            raise RuntimeError(error)
+        return owner
 
     def setOwner(self, long_name: Optional[str]=None, short_name: Optional[str]=None, is_licensed: bool=False, is_unmessagable: Optional[bool]=None):
         """Set device owner name"""
